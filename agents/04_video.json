@@ -1,0 +1,44 @@
+{
+  "name": "MODOCAN — Agente Video (Reels / TikTok)",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "agente-video", "responseMode": "lastNode", "options": {} },
+      "id": "webhook-in", "name": "Webhook Entrada", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [-1200, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST", "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [
+          { "name": "x-api-key", "value": "={{ $env.ANTHROPIC_API_KEY }}" },
+          { "name": "anthropic-version", "value": "2023-06-01" },
+          { "name": "content-type", "value": "application/json" }
+        ]},
+        "sendBody": true, "contentType": "raw", "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 900, system: 'Eres el Agente de Video de MODO CAN. Creas scripts para Reels de Instagram y TikTok para Celmar Perez Betizagate, agente de seguros y estudiante de FINRA Serie 6 en Georgia. El video debe durar 30-60 segundos. Entregas: 1) GANCHO (primeros 3 segundos — debe parar el scroll), 2) GUIÓN línea por línea con [PAUSA] y [TRANSICIÓN] marcados, 3) INSTRUCCIONES CAPCUT (efectos, texto en pantalla, música sugerida, transiciones), 4) CAPTION para la publicación con hashtags. Tono: energético, educativo, auténtico. Bilingüe (español base, frases clave en inglés).', messages: [{ role: 'user', content: 'Crea script de Reel sobre: ' + ($json.body.tema || $json.tema || 'por qué necesitas un seguro de vida') }] }) }}"
+      },
+      "id": "claude-video", "name": "Claude — Crear Script", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [-960, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const texto = $input.item.json.content[0].text;\nreturn [{ json: { script: texto } }];"
+      },
+      "id": "code-out", "name": "Formatear", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [-720, 0]
+    },
+    {
+      "parameters": {
+        "chatId": "6423886928",
+        "text": "=🎬 *AGENTE VIDEO*\n\n{{ $json.script }}\n\n_¡Prende la cámara! 📱 — MODO CAN AI Team_",
+        "additionalFields": { "parse_mode": "Markdown" }
+      },
+      "id": "telegram-out", "name": "Telegram — Entregar Script", "type": "n8n-nodes-base.telegram", "typeVersion": 1.2, "position": [-480, 0],
+      "credentials": { "telegramApi": { "id": "3tqv7aVnPpivcIBz", "name": "Telegram account 3" } }
+    }
+  ],
+  "connections": {
+    "Webhook Entrada": { "main": [[{ "node": "Claude — Crear Script", "type": "main", "index": 0 }]] },
+    "Claude — Crear Script": { "main": [[{ "node": "Formatear", "type": "main", "index": 0 }]] },
+    "Formatear": { "main": [[{ "node": "Telegram — Entregar Script", "type": "main", "index": 0 }]] }
+  },
+  "active": false, "settings": { "executionOrder": "v1" }
+}

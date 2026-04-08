@@ -1,0 +1,44 @@
+{
+  "name": "MODOCAN — Agente Diseño Visual",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "agente-diseno", "responseMode": "lastNode", "options": {} },
+      "id": "webhook-in", "name": "Webhook Entrada", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [-1200, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST", "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [
+          { "name": "x-api-key", "value": "={{ $env.ANTHROPIC_API_KEY }}" },
+          { "name": "anthropic-version", "value": "2023-06-01" },
+          { "name": "content-type", "value": "application/json" }
+        ]},
+        "sendBody": true, "contentType": "raw", "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 600, system: 'Eres el Agente de Diseño de MODO CAN. La marca es minimalista-cyberpunk: colores negro (#111111), blanco (#FAFAFA) y dorado (#C9A84C). Para cada solicitud entregas: 1) Instrucciones paso a paso para Canva (template sugerido, colores, tipografía, disposición), 2) Prompt de imagen para IA (Midjourney/DALL-E style), 3) Instrucciones de video para CapCut si aplica. Sé específico y visual.', messages: [{ role: 'user', content: 'Diseña material visual para: ' + ($json.body.tema || $json.tema || 'post financiero') + '. Tipo: ' + ($json.body.tipo || $json.tipo || 'Instagram carrusel') }] }) }}"
+      },
+      "id": "claude-design", "name": "Claude — Guía de Diseño", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [-960, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const texto = $input.item.json.content[0].text;\nreturn [{ json: { guia: texto } }];"
+      },
+      "id": "code-out", "name": "Formatear", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [-720, 0]
+    },
+    {
+      "parameters": {
+        "chatId": "6423886928",
+        "text": "=🎨 *AGENTE DISEÑO*\n\n{{ $json.guia }}\n\n_MODO CAN AI Team_",
+        "additionalFields": { "parse_mode": "Markdown" }
+      },
+      "id": "telegram-out", "name": "Telegram — Entregar Guía", "type": "n8n-nodes-base.telegram", "typeVersion": 1.2, "position": [-480, 0],
+      "credentials": { "telegramApi": { "id": "3tqv7aVnPpivcIBz", "name": "Telegram account 3" } }
+    }
+  ],
+  "connections": {
+    "Webhook Entrada": { "main": [[{ "node": "Claude — Guía de Diseño", "type": "main", "index": 0 }]] },
+    "Claude — Guía de Diseño": { "main": [[{ "node": "Formatear", "type": "main", "index": 0 }]] },
+    "Formatear": { "main": [[{ "node": "Telegram — Entregar Guía", "type": "main", "index": 0 }]] }
+  },
+  "active": false, "settings": { "executionOrder": "v1" }
+}

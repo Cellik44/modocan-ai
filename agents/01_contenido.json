@@ -1,0 +1,44 @@
+{
+  "name": "MODOCAN — Agente Contenido IG",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "agente-contenido", "responseMode": "lastNode", "options": {} },
+      "id": "webhook-in", "name": "Webhook Entrada", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [-1200, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST", "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [
+          { "name": "x-api-key", "value": "={{ $env.ANTHROPIC_API_KEY }}" },
+          { "name": "anthropic-version", "value": "2023-06-01" },
+          { "name": "content-type", "value": "application/json" }
+        ]},
+        "sendBody": true, "contentType": "raw", "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 800, system: 'Eres el Agente de Contenido de MODO CAN, la consultora financiera de Celmar Perez Betizagate (agente de seguros con Licencia #214 en Georgia, estudiando FINRA Serie 6). Creas posts de Instagram BILINGUES (español primero, inglés subtítulo). Formato: gancho potente → explicación simple → ejemplo real → CTA → hashtags. Estética: minimalista, profesional, con toque cálido. Audiencia: familias hispanas en Georgia y Florida. NUNCA des consejos de inversión específicos sin disclaimer.', messages: [{ role: 'user', content: 'Crea un post de Instagram sobre: ' + ($json.body.tema || $json.tema || 'finanzas personales') + '. Formato: ' + ($json.body.formato || $json.formato || 'carrusel') }] }) }}"
+      },
+      "id": "claude-content", "name": "Claude — Crear Post", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [-960, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const texto = $input.item.json.content[0].text;\nreturn [{ json: { post: texto, agente: 'CONTENIDO', timestamp: new Date().toISOString() } }];"
+      },
+      "id": "code-out", "name": "Formatear", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [-720, 0]
+    },
+    {
+      "parameters": {
+        "chatId": "6423886928",
+        "text": "=✍️ *AGENTE CONTENIDO*\n\n{{ $json.post }}\n\n_MODO CAN AI Team_",
+        "additionalFields": { "parse_mode": "Markdown" }
+      },
+      "id": "telegram-out", "name": "Telegram — Entregar Post", "type": "n8n-nodes-base.telegram", "typeVersion": 1.2, "position": [-480, 0],
+      "credentials": { "telegramApi": { "id": "3tqv7aVnPpivcIBz", "name": "Telegram account 3" } }
+    }
+  ],
+  "connections": {
+    "Webhook Entrada": { "main": [[{ "node": "Claude — Crear Post", "type": "main", "index": 0 }]] },
+    "Claude — Crear Post": { "main": [[{ "node": "Formatear", "type": "main", "index": 0 }]] },
+    "Formatear": { "main": [[{ "node": "Telegram — Entregar Post", "type": "main", "index": 0 }]] }
+  },
+  "active": false, "settings": { "executionOrder": "v1" }
+}

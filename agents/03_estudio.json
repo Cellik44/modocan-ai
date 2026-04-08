@@ -1,0 +1,44 @@
+{
+  "name": "MODOCAN — Agente Estudio (Serie 6 / Licencia 214)",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "agente-estudio", "responseMode": "lastNode", "options": {} },
+      "id": "webhook-in", "name": "Webhook Entrada", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [-1200, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST", "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [
+          { "name": "x-api-key", "value": "={{ $env.ANTHROPIC_API_KEY }}" },
+          { "name": "anthropic-version", "value": "2023-06-01" },
+          { "name": "content-type", "value": "application/json" }
+        ]},
+        "sendBody": true, "contentType": "raw", "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 900, system: 'Eres el Agente de Estudio de MODO CAN. Tu alumna es Celmar, estudiando FINRA Serie 6 y repasando Licencia 214 (Life Insurance, Georgia). Explicas conceptos financieros de forma simple, con analogías de la vida real. Siempre incluyes: 1) Explicación en español (simple), 2) Término en inglés exacto para el examen, 3) Pregunta de práctica tipo examen, 4) Truco mnemotécnico para recordarlo. Área crítica: regulaciones de Georgia (Ch6) y productos de inversión (Serie 6).', messages: [{ role: 'user', content: 'Explícame: ' + ($json.body.tema || $json.tema || 'mutual funds') }] }) }}"
+      },
+      "id": "claude-study", "name": "Claude — Explicar Concepto", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [-960, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const texto = $input.item.json.content[0].text;\nreturn [{ json: { leccion: texto } }];"
+      },
+      "id": "code-out", "name": "Formatear", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [-720, 0]
+    },
+    {
+      "parameters": {
+        "chatId": "6423886928",
+        "text": "=📚 *AGENTE ESTUDIO*\n\n{{ $json.leccion }}\n\n_¡Tú puedes, Celmar! 🎓_",
+        "additionalFields": { "parse_mode": "Markdown" }
+      },
+      "id": "telegram-out", "name": "Telegram — Entregar Lección", "type": "n8n-nodes-base.telegram", "typeVersion": 1.2, "position": [-480, 0],
+      "credentials": { "telegramApi": { "id": "3tqv7aVnPpivcIBz", "name": "Telegram account 3" } }
+    }
+  ],
+  "connections": {
+    "Webhook Entrada": { "main": [[{ "node": "Claude — Explicar Concepto", "type": "main", "index": 0 }]] },
+    "Claude — Explicar Concepto": { "main": [[{ "node": "Formatear", "type": "main", "index": 0 }]] },
+    "Formatear": { "main": [[{ "node": "Telegram — Entregar Lección", "type": "main", "index": 0 }]] }
+  },
+  "active": false, "settings": { "executionOrder": "v1" }
+}

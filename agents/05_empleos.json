@@ -1,0 +1,70 @@
+{
+  "name": "MODOCAN — Agente Empleos",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "agente-empleos", "responseMode": "lastNode", "options": {} },
+      "id": "webhook-in", "name": "Webhook Entrada", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [-1400, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.search.brave.com/res/v1/web/search",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [
+          { "name": "Accept", "value": "application/json" },
+          { "name": "X-Subscription-Token", "value": "={{ $env.BRAVE_API_KEY }}" }
+        ]},
+        "sendQuery": true,
+        "queryParameters": { "parameters": [
+          { "name": "q", "value": "={{ ($json.body.empresa || $json.empresa || 'Northwestern Mutual OR \"Edward Jones\" OR \"New York Life\" OR Primerica') + ' financial advisor trainee bilingual Spanish Georgia careers jobs 2026' }}" },
+          { "name": "count", "value": "5" }
+        ]},
+        "options": {}
+      },
+      "id": "brave-jobs", "name": "Brave — Buscar Vacantes", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [-1160, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $input.item.json.web?.results || [];\nconst jobs = results.slice(0, 3).map(r => ({ titulo: r.title, url: r.url, desc: r.description?.substring(0,200) || '' }));\nconst input = $('Webhook Entrada').item.json;\nreturn [{ json: { jobs, empresa_target: input.body?.empresa || input.empresa || 'cualquier firma financiera', chat_id: input.body?.chat_id || input.chat_id } }];"
+      },
+      "id": "code-parse", "name": "Extraer Vacantes", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [-920, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST", "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [
+          { "name": "x-api-key", "value": "={{ $env.ANTHROPIC_API_KEY }}" },
+          { "name": "anthropic-version", "value": "2023-06-01" },
+          { "name": "content-type", "value": "application/json" }
+        ]},
+        "sendBody": true, "contentType": "raw", "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 800, system: 'Eres el Agente de Empleos de MODO CAN. Tu misión: ayudar a Celmar Perez Betizagate a conseguir trabajo en una firma financiera que patrocine su examen FINRA Serie 6. Perfil de Celmar: venezolana, residente permanente, bilingüe (español/inglés), Licencia #214 Georgia activa, estudiando Serie 6, experiencia en ventas y desarrollo de negocios (Key Home Group), graduada de Interactive College of Technology con beca académica, vive en Hoschton GA, email: betizagatefinance@gmail.com, tel: +1(843)452-1992. Por cada vacante encontrada: 1) Evalúa si es buena opción (0-10), 2) Redacta cover letter personalizada (max 180 palabras), 3) Da instrucciones exactas de cómo aplicar.', messages: [{ role: 'user', content: 'Vacantes encontradas: ' + JSON.stringify($json.jobs) + '. Empresa objetivo: ' + $json.empresa_target + '. Analiza y redacta cover letters.' }] }) }}"
+      },
+      "id": "claude-jobs", "name": "Claude — Analizar y Redactar", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [-680, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const texto = $input.item.json.content[0].text;\nconst data = $('Extraer Vacantes').item.json;\nconst links = data.jobs.map(j => `🔗 ${j.titulo}\\n${j.url}`).join('\\n\\n');\nreturn [{ json: { resultado: texto, links } }];"
+      },
+      "id": "code-out", "name": "Formatear", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [-440, 0]
+    },
+    {
+      "parameters": {
+        "chatId": "6423886928",
+        "text": "=💼 *AGENTE EMPLEOS*\n\n{{ $json.resultado }}\n\n---\n*VACANTES ENCONTRADAS:*\n{{ $json.links }}\n\n_MODO CAN AI Team — Tu próximo trabajo te espera 🎯_",
+        "additionalFields": { "parse_mode": "Markdown" }
+      },
+      "id": "telegram-out", "name": "Telegram — Entregar Resultados", "type": "n8n-nodes-base.telegram", "typeVersion": 1.2, "position": [-200, 0],
+      "credentials": { "telegramApi": { "id": "3tqv7aVnPpivcIBz", "name": "Telegram account 3" } }
+    }
+  ],
+  "connections": {
+    "Webhook Entrada": { "main": [[{ "node": "Brave — Buscar Vacantes", "type": "main", "index": 0 }]] },
+    "Brave — Buscar Vacantes": { "main": [[{ "node": "Extraer Vacantes", "type": "main", "index": 0 }]] },
+    "Extraer Vacantes": { "main": [[{ "node": "Claude — Analizar y Redactar", "type": "main", "index": 0 }]] },
+    "Claude — Analizar y Redactar": { "main": [[{ "node": "Formatear", "type": "main", "index": 0 }]] },
+    "Formatear": { "main": [[{ "node": "Telegram — Entregar Resultados", "type": "main", "index": 0 }]] }
+  },
+  "active": false, "settings": { "executionOrder": "v1" }
+}
